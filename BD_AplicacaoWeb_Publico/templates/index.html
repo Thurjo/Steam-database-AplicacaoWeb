@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Steam Database - Trabalho Final</title>
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { background-color: #121212; color: #e0e0e0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        .navbar { background-color: #1b2838; border-bottom: 1px solid #2a475e; }
+        .card { background-color: #1b2838; border: 1px solid #2a475e; border-radius: 10px; margin-bottom: 20px; }
+        .card-header { background-color: #2a475e; color: #fff; font-weight: bold; border-top-left-radius: 9px; border-top-right-radius: 9px; }
+        
+        .table-dark-custom { background-color: #1b2838; color: #ffffff; margin-bottom: 0; width: 100%; font-size: 0.95rem; }
+        .table-dark-custom th { background-color: #20334a; color: #66c0f4; border-bottom: 2px solid #2a475e; padding: 10px 12px; text-align: left; white-space: nowrap; font-size: 1rem; }
+        .table-dark-custom td { border-color: #2a475e; vertical-align: middle; padding: 10px 12px; }
+        .table-hover tbody tr:hover { background-color: #263b52; color: #fff; }
+        .table-container { max-height: 420px; overflow-y: auto; overflow-x: auto; border-radius: 0 0 10px 10px; }
+        
+        /* Aumento do tamanho das letras nas abas e botões principais de navegação */
+        .nav-pills .nav-link { color: #8f98a0; background-color: #1b2838; border: 1px solid #2a475e; margin-right: 6px; margin-bottom: 6px; font-weight: 600; cursor: pointer; font-size: 1rem !important; padding: 10px 16px; }
+        .nav-pills .nav-link.active { color: #ffffff; background-color: #2a475e; border-color: #66c0f4; }
+        .nav-pills .nav-link:hover { color: #fff; background-color: #263b52; }
+
+        .sub-nav-btn { background-color: #20334a; color: #8f98a0; border: 1px solid #2a475e; font-weight: 600; font-size: 0.95rem !important; }
+        .sub-nav-btn.active { background-color: #66c0f4 !important; color: #121212 !important; border-color: #66c0f4; }
+        
+        /* Aumento dos textos de inputs e formulários */
+        .form-control, .form-select { font-size: 1rem !important; }
+    </style>
+</head>
+<body>
+
+    <!-- Barra Superior com Pesquisa Global -->
+    <nav class="navbar navbar-dark px-4 py-3 mb-4 shadow-sm">
+        <div class="container-fluid d-flex justify-content-between align-items-center flex-wrap">
+            <a href="/" class="navbar-brand mb-0 h1 fs-4 text-decoration-none">Steam Database — Sistema Web</a>
+            
+            <form method="GET" action="/" class="d-flex mt-2 mt-md-0" style="width: 420px;">
+                <input type="text" class="form-control form-control-sm bg-dark text-white border-secondary me-2 py-2" name="busca" value="{{ termo_busca }}" placeholder="Pesquisar jogo por nome...">
+                <button type="submit" class="btn btn-outline-info btn-sm fw-bold me-1 px-3">Buscar</button>
+                {% if termo_busca %}
+                    <a href="/" class="btn btn-outline-secondary btn-sm px-2" title="Limpar busca">✕</a>
+                {% endif %}
+            </form>
+        </div>
+    </nav>
+
+    <div class="container my-4">
+        <div class="p-4 mb-4 rounded bg-dark border border-secondary shadow-sm">
+            <h1 class="display-6 text-info fw-bold">Dashboard de Consultas SQL</h1>
+            <p class="lead text-light mb-0 fs-5">Explore o catálogo oficial da Steam e relatórios analíticos.</p>
+        </div>
+
+        <!-- Menu de Abas Horizontais Tradicionais -->
+        <ul class="nav nav-pills mb-4" id="pills-tab" role="tablist">
+            <!-- 1. Pesquisa por Nome -->
+            <li class="nav-item" role="presentation">
+                <button class="nav-link text-warning {% if (termo_busca or not estudio_escolhido and not idioma_escolhido and not jogo_conquista_escolhido and not condicao_preco) %}active{% endif %}" id="tab-busca" data-bs-toggle="pill" data-bs-target="#conteudo-busca" type="button" role="tab">
+                    🔍 Pesquisa por Nome {% if termo_busca %}({{ termo_busca }}){% endif %}
+                </button>
+            </li>
+
+            <!-- 2. Filtros Avançados -->
+            <li class="nav-item" role="presentation">
+                <button class="nav-link text-info {% if estudio_escolhido or idioma_escolhido or jogo_conquista_escolhido or condicao_preco %}active{% endif %}" id="tab-interativa" data-bs-toggle="pill" data-bs-target="#conteudo-interativo" type="button" role="tab">
+                    ⚙️ Filtros Avançados
+                </button>
+            </li>
+
+            <!-- 3. Abas das 6 Consultas com Nomes Descritivos -->
+            {% for titulo, desc, tabela_html in consultas %}
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="tab-{{ loop.index }}" data-bs-toggle="pill" data-bs-target="#conteudo-{{ loop.index }}" type="button" role="tab">
+                    📊 {{ titulo }}
+                </button>
+            </li>
+            {% endfor %}
+        </ul>
+
+        <!-- Conteúdo das Abas -->
+        <div class="tab-content" id="pills-tabContent">
+            
+            <!-- Conteúdo da Pesquisa por Nome -->
+            <div class="tab-pane fade {% if (termo_busca or not estudio_escolhido and not idioma_escolhido and not jogo_conquista_escolhido and not condicao_preco) %}show active{% endif %}" id="conteudo-busca" role="tabpanel">
+                <div class="card shadow">
+                    <div class="card-header py-3 bg-warning text-dark fw-bold fs-5 d-flex justify-content-between align-items-center">
+                        <span>Resultados da Pesquisa por Nome</span>
+                        {% if termo_busca %}
+                            <a href="/" class="btn btn-sm btn-dark">Limpar Pesquisa</a>
+                        {% endif %}
+                    </div>
+                    <div class="card-body p-4 bg-dark">
+                        {% if termo_busca %}
+                            <p class="text-light fs-5 mb-4">Exibindo sinopse e detalhes dos títulos encontrados para: <strong class="text-info">{{ termo_busca }}</strong></p>
+                        {% else %}
+                            <p class="text-light fs-5 mb-4">Exibindo os primeiros jogos do catálogo (digite na barra acima para pesquisar):</p>
+                        {% endif %}
+
+                        <div class="row">
+                            {% for index, row in df_busca.iterrows() %}
+                            <div class="col-md-12 mb-3">
+                                <div class="card bg-secondary bg-opacity-10 border border-secondary p-3">
+                                    <div class="d-flex justify-content-between align-items-center flex-wrap mb-2">
+                                        <h5 class="text-info fw-bold mb-0 fs-4">{{ row['titulo'] }}</h5>
+                                        <span class="badge bg-success fs-5">Preço: {{ row['moeda'] }} {{ row['preco'] }}</span>
+                                    </div>
+                                    <p class="text-white-50 fs-6 mb-2"><strong>Steam AppID:</strong> {{ row['steam_appid'] }}</p>
+                                    <hr class="border-secondary my-2">
+                                    <p class="text-light fs-5 mb-0" style="line-height: 1.5;">
+                                        <strong>Descrição:</strong> {{ row['descricao'] if row['descricao'] else 'Descrição não informada para este título.' }}
+                                    </p>
+                                </div>
+                            </div>
+                            {% else %}
+                            <div class="col-12 text-center text-light fs-5 py-4">
+                                Nenhum jogo encontrado com esse termo.
+                            </div>
+                            {% endfor %}
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+
+            <!-- Conteúdo de Filtros Avançados -->
+            <div class="tab-pane fade {% if estudio_escolhido or idioma_escolhido or jogo_conquista_escolhido or condicao_preco %}show active{% endif %}" id="conteudo-interativo" role="tabpanel">
+                <div class="card shadow">
+                    <div class="card-header py-3 bg-info text-dark fw-bold fs-5">
+                        Central de Consultas Dinâmicas por Parâmetros
+                    </div>
+                    <div class="card-body p-4 bg-dark">
+                        <p class="text-light fs-5 fst-italic mb-3">Escolha abaixo o critério pelo qual deseja filtrar os dados do banco:</p>
+                        
+                        <ul class="nav nav-pills mb-3" id="sub-filter-tab" role="tablist">
+                            <li class="nav-item me-2" role="presentation">
+                                <button class="btn sub-nav-btn btn-sm py-2 px-3 {% if not idioma_escolhido and not jogo_conquista_escolhido and not condicao_preco %}active{% endif %}" id="sub-estudio-tab" data-bs-toggle="pill" data-bs-target="#sub-conteudo-estudio" type="button" role="tab">🏢 Filtrar por Estúdio</button>
+                            </li>
+                            <li class="nav-item me-2" role="presentation">
+                                <button class="btn sub-nav-btn btn-sm py-2 px-3 {% if idioma_escolhido %}active{% endif %}" id="sub-idioma-tab" data-bs-toggle="pill" data-bs-target="#sub-conteudo-idioma" type="button" role="tab">🌍 Filtrar por Idioma</button>
+                            </li>
+                            <li class="nav-item me-2" role="presentation">
+                                <button class="btn sub-nav-btn btn-sm py-2 px-3 {% if jogo_conquista_escolhido %}active{% endif %}" id="sub-conquistas-tab" data-bs-toggle="pill" data-bs-target="#sub-conteudo-conquistas" type="button" role="tab">🎯 Conquistas por Jogo</button>
+                            </li>
+                            <li class="nav-item" role="presentation">
+                                <button class="btn sub-nav-btn btn-sm py-2 px-3 {% if condicao_preco %}active{% endif %}" id="sub-preco-tab" data-bs-toggle="pill" data-bs-target="#sub-conteudo-preco" type="button" role="tab">💰 Filtrar por Preço</button>
+                            </li>
+                        </ul>
+
+                        <div class="tab-content pt-2 border-top border-secondary" id="sub-filter-tabContent">
+                            <!-- Estúdio -->
+                            <div class="tab-pane fade {% if not idioma_escolhido and not jogo_conquista_escolhido and not condicao_preco %}show active{% endif %}" id="sub-conteudo-estudio" role="tabpanel">
+                                <form method="GET" action="/" class="row g-3 my-2">
+                                    <input type="hidden" name="idioma" value=""><input type="hidden" name="jogo_conquista" value=""><input type="hidden" name="condicao_preco" value=""><input type="hidden" name="valor_preco" value="">
+                                    <div class="col-md-9">
+                                        <select name="estudio" class="form-select bg-secondary text-white border-0 py-2">
+                                            <option value="">-- Selecione um Estúdio --</option>
+                                            {% for index, row in df_estudios.iterrows() %}
+                                                <option value="{{ row['id_estudio'] }}" {% if estudio_escolhido == row['id_estudio']|string %}selected{% endif %}>{{ row['nome_estudio'] }}</option>
+                                            {% endfor %}
+                                        </select>
+                                    </div>
+                                    <div class="col-md-3"><button type="submit" class="btn btn-info w-100 fw-bold py-2">Consultar Estúdio</button></div>
+                                </form>
+                            </div>
+                            <!-- Idioma -->
+                            <div class="tab-pane fade {% if idioma_escolhido %}show active{% endif %}" id="sub-conteudo-idioma" role="tabpanel">
+                                <form method="GET" action="/" class="row g-3 my-2">
+                                    <input type="hidden" name="estudio" value=""><input type="hidden" name="jogo_conquista" value=""><input type="hidden" name="condicao_preco" value=""><input type="hidden" name="valor_preco" value="">
+                                    <div class="col-md-12">
+                                        <select name="idioma" class="form-select bg-secondary text-white border-0 mb-3 py-2">
+                                            <option value="">-- Selecione um Idioma --</option>
+                                            {% for index, row in df_idiomas.iterrows() %}
+                                                <option value="{{ row['id_idioma'] }}" {% if idioma_escolhido == row['id_idioma']|string %}selected{% endif %}>{{ row['nome_idioma'] }}</option>
+                                            {% endfor %}
+                                        </select>
+                                    </div>
+                                    <div class="col-md-12 d-flex gap-4 text-light fs-5">
+                                        <div class="form-check"><input class="form-check-input" type="checkbox" name="dublagem" value="1" id="checkDublagem" {% if tem_dublagem %}checked{% endif %}><label class="form-check-label" for="checkDublagem">Exigir Dublagem</label></div>
+                                        <div class="form-check"><input class="form-check-input" type="checkbox" name="legenda" value="1" id="checkLegenda" {% if tem_legenda %}checked{% endif %}><label class="form-check-label" for="checkLegenda">Exigir Legendas</label></div>
+                                        <div class="form-check"><input class="form-check-input" type="checkbox" name="interface" value="1" id="checkInterface" {% if tem_interface %}checked{% endif %}><label class="form-check-label" for="checkInterface">Exigir Interface</label></div>
+                                    </div>
+                                    <div class="col-md-3 mt-3"><button type="submit" class="btn btn-info w-100 fw-bold py-2">Consultar Idioma</button></div>
+                                </form>
+                            </div>
+                            <!-- Conquistas -->
+                            <div class="tab-pane fade {% if jogo_conquista_escolhido %}show active{% endif %}" id="sub-conteudo-conquistas" role="tabpanel">
+                                <form method="GET" action="/" class="row g-3 my-2">
+                                    <input type="hidden" name="estudio" value=""><input type="hidden" name="idioma" value=""><input type="hidden" name="condicao_preco" value=""><input type="hidden" name="valor_preco" value="">
+                                    <div class="col-md-9">
+                                        <select name="jogo_conquista" class="form-select bg-secondary text-white border-0 py-2">
+                                            <option value="">-- Selecione um Jogo --</option>
+                                            {% for index, row in df_todos_jogos.iterrows() %}
+                                                <option value="{{ row['steam_appid'] }}" {% if jogo_conquista_escolhido == row['steam_appid']|string %}selected{% endif %}>{{ row['titulo'] }}</option>
+                                            {% endfor %}
+                                        </select>
+                                    </div>
+                                    <div class="col-md-3"><button type="submit" class="btn btn-info w-100 fw-bold py-2">Ver Conquistas</button></div>
+                                </form>
+                            </div>
+                            <!-- Preço -->
+                            <div class="tab-pane fade {% if condicao_preco %}show active{% endif %}" id="sub-conteudo-preco" role="tabpanel">
+                                <form method="GET" action="/" class="row g-3 my-2">
+                                    <input type="hidden" name="estudio" value=""><input type="hidden" name="idioma" value=""><input type="hidden" name="jogo_conquista" value="">
+                                    <div class="col-md-5">
+                                        <select name="condicao_preco" class="form-select bg-secondary text-white border-0 py-2">
+                                            <option value="">-- Condição --</option>
+                                            <option value="menor" {% if condicao_preco == 'menor' %}selected{% endif %}>Menor que (&lt;)</option>
+                                            <option value="maior" {% if condicao_preco == 'maior' %}selected{% endif %}>Maior que (&gt;)</option>
+                                            <option value="igual" {% if condicao_preco == 'igual' %}selected{% endif %}>Igual a (=)</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-4"><input type="number" step="0.01" name="valor_preco" class="form-control bg-secondary text-white border-0 py-2" value="{{ valor_preco }}" placeholder="Ex: 20.00"></div>
+                                    <div class="col-md-3"><button type="submit" class="btn btn-info w-100 fw-bold py-2">Filtrar Preço</button></div>
+                                </form>
+                            </div>
+                        </div>
+
+                        <!-- Resultados -->
+                        <div class="mt-4">
+                            <h6 class="text-info mb-3 fs-5">Resultados da Consulta Dinâmica:</h6>
+                            {% if tem_filtro_ativo %}
+                                <div class="table-container shadow-sm">
+                                    <div class="table-responsive">
+                                        {{ tabela_interativa | safe }}
+                                    </div>
+                                </div>
+
+                                <!-- Loop protegido para gerar os Modais -->
+                                {% if df_interativo is defined and not df_interativo.empty %}
+                                    {% for index, row in df_interativo.iterrows() %}
+                                    <div class="modal fade" id="modalDetalhe{{ row['steam_appid'] }}" tabindex="-1" aria-hidden="true">
+                                        <div class="modal-dialog modal-dialog-centered">
+                                            <div class="modal-content bg-dark text-white border border-secondary">
+                                                <div class="modal-header border-secondary">
+                                                    <h5 class="modal-title text-info fs-4">🎮 Ficha Técnica</h5>
+                                                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Fechar"></button>
+                                                </div>
+                                                <div class="modal-body fs-5">
+                                                    <p class="mb-2"><strong>Steam AppID:</strong> {{ row['steam_appid'] }}</p>
+                                                    <p class="mb-2"><strong>Preço Atual:</strong> {{ row['moeda'] if 'moeda' in row else 'BRL' }} {{ row['preco'] }}</p>
+                                                    <p class="mb-2"><strong>Estúdio:</strong> {{ row['nome_estudio'] if 'nome_estudio' in row else 'Não informado' }}</p>
+                                                    {% if 'nome_idioma' in row %}
+                                                    <p class="mb-2"><strong>Idioma:</strong> {{ row['nome_idioma'] }}</p>
+                                                    {% endif %}
+                                                    <hr class="border-secondary">
+                                                    <p class="text-light mb-0" style="font-size: 1.05rem; line-height: 1.6;">
+                                                        <strong>Descrição / Sinopse:</strong><br>
+                                                        {{ row['descricao'] if row.get('descricao') else (row['Descricao'] if row.get('Descricao') else 'Descrição conceitual não informada para este título.') }}
+                                                    </p>
+                                                </div>
+                                                <div class="modal-footer border-secondary">
+                                                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fechar</button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    {% endfor %}
+                                {% endif %}
+
+                            {% elif tem_filtro_conquista %}
+                                <div class="table-container shadow-sm"><div class="table-responsive">{{ tabela_conquistas_jogo | safe }}</div></div>
+                            {% else %}
+                                <div class="p-4 text-center text-light fs-5 bg-secondary bg-opacity-10 rounded border border-secondary border-opacity-25">Nenhum filtro aplicado no momento.</div>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Conteúdo das Abas 1 a 6 com os Nomes Descritivos -->
+            {% for titulo, desc, tabela_html in consultas %}
+            <div class="tab-pane fade" id="conteudo-{{ loop.index }}" role="tabpanel">
+                <div class="card shadow">
+                    <div class="card-header py-3"><span class="fs-4">📊 {{ titulo }}</span></div>
+                    <div class="card-body p-3 bg-dark">
+                        <p class="text-light fs-5 px-3 pt-2 mb-3 fst-italic">{{ desc }}</p>
+                        <div class="table-container shadow-sm"><div class="table-responsive">{{ tabela_html | safe }}</div></div>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+
+        </div>
+    </div>
+
+    <!-- Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
